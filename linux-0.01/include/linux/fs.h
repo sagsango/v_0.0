@@ -1,0 +1,281 @@
+/*
+ * This file has definitions for some important file table
+ * structures etc.
+ */
+
+#ifndef _FS_H
+#define _FS_H
+
+#include <sys/types.h>
+
+/* devices are as follows: (same as minix, so we can use the minix
+ * file system. These are major numbers.)
+ *
+ * 0 - unused (nodev)
+ * 1 - /dev/mem
+ * 2 - /dev/fd
+ * 3 - /dev/hd
+ * 4 - /dev/ttyx
+ * 5 - /dev/tty
+ * 6 - /dev/lp
+ * 7 - unnamed pipes
+ */
+
+#define IS_BLOCKDEV(x) ((x)==2 || (x)==3)
+
+#define READ 0
+#define WRITE 1
+
+void buffer_init(void);
+
+#define MAJOR(a) (((unsigned)(a))>>8)
+#define MINOR(a) ((a)&0xff)
+
+#define NAME_LEN 14
+
+#define I_MAP_SLOTS 8
+#define Z_MAP_SLOTS 8
+#define SUPER_MAGIC 0x137F
+
+#define NR_OPEN 20 // XXX: Max open file a process can have.
+#define NR_INODE 32 // XXX: We use inode table, at OS level.\
+                    // How may max INODE We can keep.\
+                    // See inode.c
+#define NR_FILE 64 // XXX: size of file table in OS 
+#define NR_SUPER 8 // XXX: No of super blocks
+#define NR_HASH 307 // XXX: No Hash_Table_lists for the buffer. See : struct buffer_head * hash_table[NR_HASH];
+#define NR_BUFFERS nr_buffers
+#define BLOCK_SIZE 1024
+#ifndef NULL
+#define NULL ((void *) 0)
+#endif
+
+#define INODES_PER_BLOCK ((BLOCK_SIZE)/(sizeof (struct d_inode)))
+#define DIR_ENTRIES_PER_BLOCK ((BLOCK_SIZE)/(sizeof (struct dir_entry)))
+
+typedef char buffer_block[BLOCK_SIZE];
+
+/*
+ *
+ * XXX:
+ *      Buffer
+ *      Read blocks from the disk, and put into buffer.
+ *      Buffer is in RAM, so it is limited.
+ *      See - Buffer will be having device number + Block number
+ *            Which will be uniqe combination within the machine.
+ */
+struct buffer_head {
+	char * b_data;			/* pointer to data block (1024 bytes) */
+	unsigned short b_dev;		/* device (0 = free) */
+	unsigned short b_blocknr;	/* block number */
+	unsigned char b_uptodate;
+	unsigned char b_dirt;		/* 0-clean,1-dirty */ //XXX: dirty blocks are the blocks with changed content.  
+                                                //     So these blocks are required to write back into disk.
+	unsigned char b_count;		/* users using this block */
+	unsigned char b_lock;		/* 0 - ok, 1 -locked */ // XXX: We can put lock on block level.
+	struct task_struct * b_wait;
+	struct buffer_head * b_prev;
+	struct buffer_head * b_next;
+	struct buffer_head * b_prev_free;
+	struct buffer_head * b_next_free;
+};
+
+// XXX:
+//      d_inode contains the data
+//      of inode which is in disk.
+struct d_inode {
+	unsigned short i_mode;
+	unsigned short i_uid;
+	unsigned long i_size;
+	unsigned long i_time;
+	unsigned char i_gid;
+	unsigned char i_nlinks;
+	unsigned short i_zone[9]; // XXX:XXX more info about i_zone see the exec.c file  
+                            //
+                            //
+                            // NOTE: These observatios are for exec file
+                            // 0 block      = special, text size + data size(initialized + uninitialized)
+                            // 1 - 6  block = direct block, means file data is here
+                            // 7 block      = first level indirect block
+                            // 8 block      = 2nd level indirect block
+};
+
+// XXX:
+//      m_inode contains d_inode and
+//      other info about inode, which
+//      is present only in memory.
+//
+//
+//      m_inode structure in present in inode_table
+//      and blocks related to inodes are present in
+//      the hashed buffer, hash_table[NR_BUFFERS]
+struct m_inode {
+	unsigned short i_mode;
+	unsigned short i_uid;
+	unsigned long i_size;
+	unsigned long i_mtime;
+	unsigned char i_gid;
+	unsigned char i_nlinks;
+	unsigned short i_zone[9]; // see: struct d_inode, 
+/* these are in memory also */
+  // XXX: ALL the mem_var are not being used
+	struct task_struct * i_wait;
+	unsigned long i_atime;
+	unsigned long i_ctime;
+	unsigned short i_dev; // XXX: Device number, where inode recides 
+	unsigned short i_num; // XXX: INode number inside the device.
+	unsigned short i_count;
+	unsigned char i_lock; // XXX: lock on whole file or not.
+	unsigned char i_dirt; // XXX: inode have been changed, i_dirt have to written back in disk,
+	unsigned char i_pipe;
+	unsigned char i_mount;
+	unsigned char i_seek;
+	unsigned char i_update;
+};
+
+#define PIPE_HEAD(inode) (((long *)((inode).i_zone))[0])
+#define PIPE_TAIL(inode) (((long *)((inode).i_zone))[1])
+#define PIPE_SIZE(inode) ((PIPE_HEAD(inode)-PIPE_TAIL(inode))&(PAGE_SIZE-1))
+#define PIPE_EMPTY(inode) (PIPE_HEAD(inode)==PIPE_TAIL(inode))
+#define PIPE_FULL(inode) (PIPE_SIZE(inode)==(PAGE_SIZE-1))
+#define INC_PIPE(head) \
+__asm__("incl %0\n\tandl $4095,%0"::"m" (head))
+
+
+// XXX: FD of process is a file pointer
+//      It is a open file, for a process
+//      FD are file pointers with will point
+//      to one of the enty in file table.
+//
+//      A process can have NR_OPEN = 20, FDs
+//
+//      File Table, contails file for OS.
+//      size of file table = NR_FILE = 64
+//      search "struct file file_table[NR_FILE]" 
+//
+//      m_inode of file structure present in 
+//      file_table of the os.
+//
+struct file {
+	unsigned short f_mode;
+	unsigned short f_flags;
+	unsigned short f_count;
+	struct m_inode * f_inode;
+	off_t f_pos;
+};
+
+/*XXX:XXX
+ *    Super blocks are stored in memory
+ *    structure table: struct super_block super_block[NR_SUPER];
+ *
+ *    when does the super_block are filled in above global table?
+ *    when we mount the device, using function do_mount(int dev)
+ *    then this is filled.
+ *
+ *
+ *    and first block of the device is superblock's on disk part
+ *    in memory part how to get see siper.c
+ *
+ *
+ *    1 block -> on disk, part of super block.
+ *    next s_imap_blocks -> s_imap
+ *    next s_zmap_blocks -> z_map 
+ *
+ *
+ *    see super.c
+ *
+ */
+
+struct super_block {
+	unsigned short s_ninodes;
+	unsigned short s_nzones;
+	unsigned short s_imap_blocks;
+	unsigned short s_zmap_blocks;
+	unsigned short s_firstdatazone;
+	unsigned short s_log_zone_size;
+	unsigned long s_max_size;
+	unsigned short s_magic;
+/* These are only in memory */
+/* XXX: How to read in memory
+ * info see do_mount(device)
+ */
+	struct buffer_head * s_imap[8]; // for inodes, which of them are free. XXX: All the inode beloging to perticular filesystem. see mount_root() 
+	struct buffer_head * s_zmap[8]; // for blocks, which of them are free. XXX. All the block beloging to perticular filesystem. see mount_root()
+                                  //
+                                  //
+                                  // XXX: NOTE
+                                  //      s_imap & s_zmap these are similar to data blocks,
+                                  //      but they contains the info, which blcok/inode
+                                  //      is free and which are in use for a file_system/device
+                                  //      
+                                  //      for more info see super.c
+	unsigned short s_dev;
+	struct m_inode * s_isup;
+	struct m_inode * s_imount;
+	unsigned long s_time;
+	unsigned char s_rd_only;
+	unsigned char s_dirt;
+};
+
+// XXX:
+//      In directry, inode contains the
+//      subdirectry/files name with inode
+//      in its data blocks.
+//      SO HERE NAME OF THE FILE IS STORED
+//      as directry entry.
+//      see find_entry() for more detail
+struct dir_entry {
+	unsigned short inode;
+	char name[NAME_LEN];
+};
+
+
+// XXX:
+//    process fd -> file table -> inode table
+//
+extern struct m_inode inode_table[NR_INODE]; // XXX: inode table
+extern struct file file_table[NR_FILE]; // XXX: file table
+extern struct super_block super_block[NR_SUPER]; // XXX: super blocks
+extern struct buffer_head * start_buffer;
+extern int nr_buffers;
+
+extern void truncate(struct m_inode * inode);
+extern void sync_inodes(void);
+extern void wait_on(struct m_inode * inode);
+extern int bmap(struct m_inode * inode,int block);
+extern int create_block(struct m_inode * inode,int block);
+extern struct m_inode * namei(const char * pathname);
+extern int open_namei(const char * pathname, int flag, int mode,
+	struct m_inode ** res_inode);
+extern void iput(struct m_inode * inode);
+extern struct m_inode * iget(int dev,int nr);
+extern struct m_inode * get_empty_inode(void);
+extern struct m_inode * get_pipe_inode(void);
+extern struct buffer_head * get_hash_table(int dev, int block);
+extern struct buffer_head * getblk(int dev, int block);
+extern void ll_rw_block(int rw, struct buffer_head * bh);
+extern void brelse(struct buffer_head * buf);
+extern struct buffer_head * bread(int dev,int block);
+extern int new_block(int dev);
+extern void free_block(int dev, int block);
+extern struct m_inode * new_inode(int dev);
+extern void free_inode(struct m_inode * inode);
+
+extern void mount_root(void);
+
+/*
+ * XXX:XXX
+ *     super block of a device is loaded during
+ *     mounting of the device, see do_mount()
+ */
+extern inline struct super_block * get_super(int dev)
+{
+	struct super_block * s;
+
+	for(s = 0+super_block;s < NR_SUPER+super_block; s++)
+		if (s->s_dev == dev)
+			return s;
+	return NULL;
+}
+
+#endif

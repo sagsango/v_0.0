@@ -1,0 +1,50 @@
+[7:11:46] :ls -R
+linux-0.11
+
+./linux-0.11:
+Makefile boot     fs       include  init     kernel   lib      mm       tools
+
+./linux-0.11/boot:
+bootsect.s head.s     setup.s
+
+./linux-0.11/fs:
+Makefile     block_dev.c  char_dev.c   fcntl.c      file_table.c ioctl.c      open.c       read_write.c super.c
+bitmap.c     buffer.c     exec.c       file_dev.c   inode.c      namei.c      pipe.c       stat.c       truncate.c
+
+./linux-0.11/include:
+a.out.h   const.h   errno.h   linux     stdarg.h  string.h  termios.h unistd.h
+asm       ctype.h   fcntl.h   signal.h  stddef.h  sys       time.h    utime.h
+
+./linux-0.11/include/asm:
+io.h      memory.h  segment.h system.h
+
+./linux-0.11/include/linux:
+config.h fdreg.h  fs.h     hdreg.h  head.h   kernel.h mm.h     sched.h  sys.h    tty.h
+
+./linux-0.11/include/sys:
+stat.h    times.h   types.h   utsname.h wait.h
+
+./linux-0.11/init:
+main.c
+
+./linux-0.11/kernel:
+Makefile      blk_drv       exit.c        math          panic.c       sched.c       sys.c         traps.c
+asm.s         chr_drv       fork.c        mktime.c      printk.c      signal.c      system_call.s vsprintf.c
+
+./linux-0.11/kernel/blk_drv:
+Makefile    blk.h       floppy.c    hd.c        ll_rw_blk.c ramdisk.c
+
+./linux-0.11/kernel/chr_drv:
+Makefile    console.c   keyboard.S  rs_io.s     serial.c    tty_io.c    tty_ioctl.c
+
+./linux-0.11/kernel/math:
+Makefile       math_emulate.c
+
+./linux-0.11/lib:
+Makefile _exit.c  close.c  ctype.c  dup.c    errno.c  execve.c malloc.c open.c   setsid.c string.c wait.c   write.c
+
+./linux-0.11/mm:
+Makefile memory.c page.s
+
+./linux-0.11/tools:
+build.c
