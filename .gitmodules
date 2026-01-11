@@ -7,3 +7,15 @@
 [submodule "linux-0.12"]
 	path = linux-0.12
 	url = https://github.com/sagsango/linux-0.12.git
+[submodule "linux-0.95"]
+	path = linux-0.95
+	url = https://github.com/sagsango/linux-0.95.git
+[submodule "linux-0.96"]
+	path = linux-0.96
+	url = https://github.com/sagsango/linux-0.96.git
+[submodule "linux-0.97"]
+	path = linux-0.97
+	url = https://github.com/sagsango/linux-0.97.git
+[submodule "linux-0.99.15"]
+	path = linux-0.99.15
+	url = https://github.com/sagsango/linux-0.99.15.git
